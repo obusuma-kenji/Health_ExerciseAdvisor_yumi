@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>『健康参謀』— eBook (single-file)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #1f2937;
+    --paperA: #fff;
+    --paperB: #f8fafc;
+    --ui: rgba(255,255,255,0.8);
+  }
+  [data-theme="sepia"]{
+    --ink: #3c2f2f;
+    --paperA: #fff4e6;
+    --paperB: #ffefe0;
+    --ui: rgba(255,245,230,0.9);
+  }
+  [data-theme="dark"]{
+    --ink: #e5e7eb;
+    --paperA: #0f1115;
+    --paperB: #121520;
+    --ui: rgba(17,24,39,0.7);
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; background: linear-gradient(135deg,var(--paperA),var(--paperB));
+    color: var(--ink); font-family: 'Noto Sans JP', system-ui, -apple-system, Segoe UI, Roboto, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'YuGothic', Meiryo, sans-serif;
+  }
+  .noise{position:fixed;inset:0;pointer-events:none;opacity:.05;mix-blend:overlay;background-image:radial-gradient(currentColor 1px,transparent 1px);background-size:12px 12px}
+  header{position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);background:var(--ui);border-bottom:1px solid rgba(255,255,255,.2)}
+  header .bar{max-width:1100px;margin:0 auto;padding:10px 14px;display:flex;gap:8px;align-items:center}
+  header .title{font-weight:700;letter-spacing:.02em}
+  header .spacer{flex:1}
+  button,select,input[type=range]{
+    color:inherit;background:transparent;border:1px solid rgba(255,255,255,.2);
+    padding:6px 10px;border-radius:10px;cursor:pointer
+  }
+  button:hover{background:rgba(255,255,255,.1)}
+  .grid{max-width:1100px;margin:0 auto;padding:18px 14px;display:grid;grid-template-columns:1fr;gap:16px}
+  @media (min-width:960px){ .grid.toc-open{grid-template-columns:280px 1fr} }
+  aside{background:var(--ui);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;max-height:72vh;overflow:auto}
+  .viewer{background:var(--ui);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.1);height:72vh;overflow:hidden;position:relative}
+  .pages{height:100%;display:grid;gap:16px}
+  .pages.spread{grid-template-columns:1fr 1fr}
+  .page{height:100%;border-radius:12px;background:linear-gradient(to bottom right,#fff, #fff);color:#111;overflow:auto;border:1px solid rgba(0,0,0,.05)}
+  [data-theme="dark"] .page{background:linear-gradient(to bottom right,#0b0e14,#12151d);color:#e5e7eb;border-color:#000}
+  [data-theme="sepia"] .page{background:linear-gradient(to bottom right,#fffdf7,#fff5e9)}
+  .page article{white-space:pre-wrap;padding:22px;letter-spacing:.01em;user-select:text}
+  .nav{pointer-events:none;position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
+  .nav > div{pointer-events:auto}
+  .round{border-radius:999px;padding:8px 10px;background:transparent}
+  .footer{display:flex;gap:10px;align-items:center;margin-top:10px}
+  progress{width:100%;height:8px}
+  .badge{display:inline-block;border:1px solid rgba(255,255,255,.2);padding:4px 8px;border-radius:999px;font-size:12px;margin-right:6px}
+  .muted{opacity:.65;font-size:12px}
+</style>
+</head>
+<body data-theme="sepia">
+<div class="noise"></div>
+<header>
+  <div class="bar">
+    <div>📖</div>
+    <div class="title">『健康参謀』— Stylish eBook</div>
+    <div class="spacer"></div>
+
+    <button id="themeBtn" title="テーマ切替">🎨 テーマ</button>
+    <button id="smaller" title="小さく">A−</button>
+    <span class="muted" id="fontSizeView"></span>
+    <button id="bigger" title="大きく">A＋</button>
+
+    <label class="muted" style="margin-left:8px">行間 <input id="lh" type="range" min="1.4" max="2.2" step="0.1" value="1.9" /></label>
+
+    <button id="spreadBtn" title="見開き">🗞 見開き</button>
+    <button id="tocBtn" title="目次">📋 目次</button>
+    <button id="bmBtn" title="ブックマーク">🔖 しおり</button>
+  </div>
+  <div style="height:4px;background:rgba(255,255,255,.2);position:relative">
+    <div id="progressBar" style="height:4px;background:linear-gradient(90deg,#34d399,#06b6d4);width:0%"></div>
+  </div>
+</header>
+
+<div id="grid" class="grid">
+  <aside id="toc" style="display:none">
+    <div class="muted">目次</div>
+    <ul id="tocList" style="list-style:none;padding-left:0"></ul>
+    <div id="bmListWrap" style="margin-top:12px;display:none">
+      <div class="muted">ブックマーク</div>
+      <div id="bmList"></div>
+    </div>
+  </aside>
+
+  <div>
+    <div class="viewer">
+      <div id="pages" class="pages"></div>
+      <div class="nav">
+        <div><button class="round" id="prev">←</button></div>
+        <div><button class="round" id="next">→</button></div>
+      </div>
+    </div>
+    <div class="footer">
+      <span class="muted" id="pageInfo"></span>
+      <input type="range" id="slider" min="0" max="0" value="0" style="flex:1"/>
+    </div>
+  </div>
+</div>
+
+<script>
+  const state = {
+    theme: localStorage.getItem('eb2.theme') || 'sepia',
+    font: parseInt(localStorage.getItem('eb2.font') || '18', 10),
+    lh: parseFloat(localStorage.getItem('eb2.lh') || '1.9'),
+    spread: JSON.parse(localStorage.getItem('eb2.spread') || 'true'),
+    page: parseInt(localStorage.getItem('eb2.page') || '0', 10),
+    bm: JSON.parse(localStorage.getItem('eb2.bm') || '[]')
+  };
+
+  const content = `ビジネス小説：『健康参謀（健康運動指導士由美』
+
+プロローグ
+
+2025年8月、埼玉県の夏の日差しがアスファルトを焼く午後。田中製作所の社長、田中健司（52
+歳）は、通い始めて半年になるトレーニングジムのストレッチエリアで、重い体をゆっくりと伸ばし
+
+ていた。医者に勧められて始めた週二回のトレーニングは、自身の健康維持のため。だが、彼の
+
+頭を占めるのは、自社の従業員たちのことだった。 
+
+（俺もキツいが、みんなも疲れている…） 
+
+工場で働く社員たちの、油に汚れた作業着の下にある疲労の色。朝礼で見せる眠たげな表情。
+
+時折耳にする腰痛や肩こりのぼやき。会社は赤字ではない。しかし、活気があるかと問われれ
+
+ば、健司は首を横に振るしかなかった。 
+
+「会社の価値は、数字だけじゃない。『磨き上げる』ことが大事なんだ」 
+
+先日、外部の専門家との対話で心に残った言葉が蘇る。だが、その「磨き上げ」の第一歩が何な
+
+のか、健司には皆目見当がつかなかった。 
+
+その時、隣のエリアから快活な声が聞こえてきた。健司がパーソナルトレーニングを頼んでいる
+
+健康運動指導士の佐藤由美（38歳）だった。彼女は別のクライアントに、オフィスでできる簡単な
+運動を指導していた。その姿を見て、健司の中に一つの光が灯った。 
+
+第一章：思わぬ相談 
+
+トレーニングを終えた健司は、プロテインバーをかじりながら、思い切って由美に声をかけた。 
+
+「佐藤さん、ちょっと個人的な相談、いいかな。いや、会社のことなんだが」 
+
+健司は、自分の健康不安から始まり、社員たちの疲労、そして会社の停滞感について、ぽつりぽ
+
+つりと語り始めた。 
+
+「立派な経営理念とか、そういうのは俺には言えん。でも、うちの社員は宝だと思ってる。彼らが
+
+元気じゃなきゃ、良い製品なんて作れない。この会社を『磨き上げる』って考えた時、まずやるべ
+
+きは社員の健康じゃないかと思ったんだ。でも、何から手をつければいいのか…」 
+
+由美は、いつものトレーニング指導とは違う真剣な眼差しで健司の話を聞いていた。そして、力強
+
+く頷いた。 
+
+「田中社長、素晴らしい考えです。会社の『磨き上げ』を、社員の皆さんの健康から始める。最高
+
+のスタートだと思います。ぜひ、お手伝いさせてください」 
+
+第二章：二人三脚の計画 
+
+数日後、由美は作業着に着替え、田中製作所を訪れた。彼女は一日かけて、社員たちの動き、
+
+工場のレイアウト、休憩時間の過ごし方をじっくりと観察した。 
+
+
+
+その日の夕方、事務所で由美が広げたのは、複雑な提案書ではなかった。それは、A4用紙一枚
+にまとめられた、具体的なプログラム案だった。 
+
+『オフィスで始める、10分間のリフレッシュ筋トレプログラム』 
+
+目的： 運動を飽きずに習慣化し、デスクワークによる心身の不調を総合的にケアする。 
+
+【プログラムA（月・水・金）】 全身の基礎筋力アップ 
+
+● ウォームアップ (1分): 肩回し、首・手首・足首のストレッチ 
+● メインサーキット (8分 / 2周): 
+
+○ ① チェア・スクワット (45秒) - 太もも、お尻 
+○ （15秒休憩） 
+○ ② ウォール・プッシュアップ (45秒) - 胸、肩、二の腕 
+○ （15秒休憩） 
+○ ③ シーテッド・レッグレイズ (45秒) - 下腹部、体幹 
+
+● クールダウン (1分): 太もも裏、胸・肩のストレッチ 
+
+【プログラムB（火・木）】 姿勢改善＆体幹強化 
+
+● ウォームアップ (1分): 肩回し、首・体側のストレッチ 
+● メインサーキット (8分 / 2周): 
+
+○ ① リバース・ランジ (45秒) - お尻、太もも裏 
+○ （15秒休憩） 
+○ ② スタンディングYTWレイズ (45秒) - 背中、肩甲骨周り 
+○ （15秒休憩） 
+○ ③ シーテッド・ツイスト (45秒) - 脇腹、体幹 
+
+● クールダウン (1分): お尻、背中のストレッチ 
+
+「社長、これが私たちの最初の武器です」と由美は言った。「でも、ただこれをやれ、と言っても誰
+
+も続きません。大切なのは、なぜやるのか、そしてどう進めるかです」 
+
+二人は、まるで戦の作戦を練るように計画を立てた。 
+
+● 目的の共有: なぜやるのか？ → 「会社の命令」ではなく、「社長も参加する、みんなの心
+と体をケアするための投資」と伝える。 
+
+● 実施時間: いつやるのか？ → 最も集中力が落ちる午後の14時に設定する。 
+● 指導方法: どう学ぶか？ → 由美が初回に「出張指導」を行い、正しいフォームと安全な
+
+やり方を全員に直接教える。 
+● 成果測定: どう納得させるか？ → 参加率だけでなく、簡単なアンケートで「午後の眠気」
+
+や「体の調子」の変化を数値化する。 
+
+「これは、社長と私の二人三脚です。でも、主役はあくまで社員の皆さん。私たちは、その舞台を
+
+整えるだけです」由美の言葉に、健司は固く頷いた。 
+
+第三章：現場の小さな革命 
+
+翌週の月曜日、13時50分。健司が全社員を集めて話すと、案の定、現場には微妙な空気が流
+れた。 「また社長の思いつきか…」「14時って一番忙しい時間なのに」そんな心の声が聞こえてく
+
+
+るようだった。特に、勤続30年のベテラン職人、鈴木は腕を組み、露骨に面倒くさそうな顔をして
+いる。彼の持病の腰痛は、工場の誰もが知っていた。 
+
+14時、由美の明るい号令と共に、プログラムAが始まった。数人が遠巻きに見ている中、ぎこちな
+い動きの社員たちに混じって、健司も必死にスクワットをする。その不格好さに、くすくすと温かい
+
+笑いが漏れた。 
+
+由美は一人ひとりのフォームを丁寧に見て回る。鈴木が腰をかばいながらやっているのを見つけ
+
+ると、そっと近づいた。 「鈴木さん、無理しないで。椅子スクワットは、お尻を後ろに引く意識が大
+事なんです。そうすると腰じゃなく、太ももとお尻に効きますから」 由美の的確なアドバイスに、鈴
+木は少しだけ表情を和らげた。 
+
+「お疲れ様でした！明日は、今日の筋肉痛をほぐすプログラムBをやりますよ！」 由美が笑顔で
+言うと、社員たちからまばらな拍手が起きた。革命の初日は、そんなものだった。 
+
+第四章：乗り越えるべき壁と、見えてきた輝き 
+
+革命は、すぐには浸透しなかった。「忙しいから」と参加しない者、こっそり休憩に戻る者もいた。
+
+健司の心も折れかけた。そんな時、由美が言った。 「社長、私の父も町工場を経営していまし
+た。でも、自分の体を後回しにして、無理がたたって工場を畳むことになったんです。だから、私
+
+は社長たちに同じ思いをしてほしくない。これは、未来への投資なんです」 彼女の瞳の奥にある
+真剣な光に、健司はもう一度奮起した。 
+
+変化は、プログラムBの日に訪れた。背中や肩甲骨を動かす「スタンディングYTWレイズ」を終え
+た後、いつも無口な若手社員の木村がぽつりと言った。 「…なんか、肩が軽いっす」 その一言を
+きっかけに、「たしかに」「腰をひねるの、気持ちいいな」と声が上がり始めた。そして、あの鈴木
+
+が、由美に自分から質問に行ったのだ。 「先生、この動き、腰痛にもいいのかね？」 
+
+その週末、健司は事務所で一人、アンケートの集計をしていた。「午後の集中力が上がった」「体
+
+の調子がいい」。そんな前向きな回答が増えている。何より、アンケートの自由記述欄に、こう書
+
+かれていた。 「社長が一緒に汗を流してくれるのが、正直、一番嬉しいです」 健司は、目頭が熱く
+なるのを感じた。 
+
+エピローグ 
+
+3ヶ月後。田中製作所の14時は、すっかり「リフレッシュタイム」として定着した。 
+
+ある日、急な大口の、しかも納期の厳しい高精度な加工依頼が舞い込んだ。以前なら健司が一
+
+人で徹夜する案件だ。だが、彼は違った。 「よし、全員集合！」 健司の号令のもと、リフレッシュタ
+イムで体をほぐした社員たちが集まる。若手の木村が、以前なら萎縮して言えなかったであろう、
+
+工程に関する鋭い意見を出した。ベテランの鈴木は、改善された腰のおかげで、驚異的な集中
+
+力で若手を指導する。社員同士の連携は、明らかに以前よりスムーズになっていた。 
+
+結果、彼らは誰一人残業することなく、完璧な製品を納期内に仕上げてみせたのだ。 
+
+その夜、健司は妻の待つ食卓で、しみじみと言った。 「会社の『磨き上げ』って、こういうことだっ
+たんだな」 
+
+
+
+社員一人ひとりの健康という原石が、日々の小さな習慣によって磨かれ、チームとしての輝きを
+
+放ち始めた。健康参謀である由美との二人三脚で踏み出した小さな一歩が、田中製作所の未来
+
+を、確かに変え始めていた。 
+
+（了） 
+
+ 
+	ビジネス小説：『健康参謀（健康運動指導士由美』 
+	『オフィスで始める、10分間のリフレッシュ筋トレプログラム』 `;
+
+  const pagesEl = document.getElementById('pages');
+  const grid = document.getElementById('grid');
+  const toc = document.getElementById('toc');
+  const tocList = document.getElementById('tocList');
+  const bmListWrap = document.getElementById('bmListWrap');
+  const bmList = document.getElementById('bmList');
+  const pageInfo = document.getElementById('pageInfo');
+  const slider = document.getElementById('slider');
+  const progressBar = document.getElementById('progressBar');
+  const fontSizeView = document.getElementById('fontSizeView');
+
+  function save(){
+    localStorage.setItem('eb2.theme', state.theme);
+    localStorage.setItem('eb2.font', String(state.font));
+    localStorage.setItem('eb2.lh', String(state.lh));
+    localStorage.setItem('eb2.spread', JSON.stringify(state.spread));
+    localStorage.setItem('eb2.page', String(state.page));
+    localStorage.setItem('eb2.bm', JSON.stringify(state.bm));
+  }
+
+  function applyTheme(){ document.body.setAttribute('data-theme', state.theme); }
+  function setFont(delta){ state.font = Math.max(12, Math.min(28, state.font + delta)); renderPages(true); }
+  function setLH(val){ state.lh = Math.max(1.4, Math.min(2.2, val)); renderPages(true); }
+  function toggleSpread(){ state.spread = !state.spread; renderPages(true); }
+  function toggleToc(){ toc.style.display = toc.style.display === 'none' ? 'block' : 'none'; grid.classList.toggle('toc-open'); }
+  function next(){
+    const step = state.spread ? 2 : 1;
+    goTo(state.page + step);
+  }
+  function prev(){
+    const step = state.spread ? 2 : 1;
+    goTo(state.page - step);
+  }
+  function goTo(p){
+    state.page = Math.max(0, Math.min(p, window.__pages.length-1));
+    updateUI();
+  }
+  function toggleBookmark(){
+    const key = state.spread ? Math.floor(state.page/2)*2 : state.page;
+    const idx = state.bm.indexOf(key);
+    if(idx>=0) state.bm.splice(idx,1);
+    else state.bm.push(key);
+    updateBM();
+    save();
+  }
+  function updateBM(){
+    bmListWrap.style.display = state.bm.length ? 'block' : 'none';
+    bmList.innerHTML = '';
+    state.bm.sort((a,b)=>a-b).forEach(p=>{ 
+      const b = document.createElement('button');
+      b.className = 'badge';
+      b.textContent = 'p.'+(p+1);
+      b.onclick = ()=> goTo(p);
+      bmList.appendChild(b);
+    });
+  }
+
+  function buildTOC(){
+    tocList.innerHTML = '';
+    const lines = content.split(/\n+/);
+    let idx = 0;
+    lines.forEach(line=>{
+      if(/^第[一二三四五六七八九十0-9]+章/.test(line) || /プロローグ|エピローグ/.test(line)){
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.textContent = line.trim();
+        btn.style.cssText = 'width:100%;text-align:left;padding:6px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.2);margin:4px 0;cursor:pointer;background:transparent';
+        btn.onmouseover = ()=> btn.style.background='rgba(255,255,255,.1)';
+        btn.onmouseout = ()=> btn.style.background='transparent';
+        btn.onclick = ()=>{ 
+          const p = Math.floor(idx / (window.__cpp||800));
+          state.page = state.spread ? p - (p%2) : p;
+          updateUI();
+        };
+        li.appendChild(btn);
+        tocList.appendChild(li);
+      }
+      idx += line.length + 1;
+    });
+  }
+
+  function estimateCPP(){
+    const viewer = pagesEl.parentElement;
+    const width = viewer.clientWidth - 32;
+    const height = viewer.clientHeight - 32;
+    const columns = (state.spread && width >= 900) ? 2 : 1;
+    const pageWidth = width / columns;
+    const linePx = state.font * state.lh;
+    const linesPerPage = Math.max(8, Math.floor(height / linePx));
+    const charsPerLine = Math.max(12, Math.floor(pageWidth / (state.font * 0.95)));
+    const cpp = Math.max(200, Math.floor(linesPerPage * charsPerLine));
+    return cpp;
+  }
+
+  function renderPages(resetPage){
+    applyTheme();
+    pagesEl.className = 'pages' + (state.spread ? ' spread' : '');
+    fontSizeView.textContent = state.font + 'px';
+
+    const cpp = estimateCPP();
+    window.__cpp = cpp;
+    const chunks = [];
+    for(let i=0;i<content.length;i+=cpp) chunks.push(content.slice(i,i+cpp));
+    window.__pages = chunks;
+    if(resetPage) state.page = Math.min(state.page, chunks.length-1);
+
+    updateUI();
+    buildTOC();
+    updateBM();
+  }
+
+  function updateUI(){
+    const chunks = window.__pages || [content];
+    pagesEl.innerHTML = '';
+    if(state.spread){
+      const spreadIndex = Math.floor(state.page/2);
+      const left = chunks[spreadIndex*2] || '';
+      const right = chunks[spreadIndex*2+1] || '';
+      pagesEl.innerHTML = `
+        <div class="page"><article style="font-size:${state.font}px; line-height:${state.lh}">${escapeHTML(left)}</article></div>
+        <div class="page"><article style="font-size:${state.font}px; line-height:${state.lh}">${escapeHTML(right)}</article></div>
+      `;
+      slider.max = Math.max(0, Math.ceil(chunks.length/2)-1);
+      slider.value = spreadIndex;
+      pageInfo.textContent = `ページ ${spreadIndex+1} / ${Math.ceil(chunks.length/2)}`;
+      const progress = ((spreadIndex+1)/Math.max(1,Math.ceil(chunks.length/2)))*100;
+      progressBar.style.width = progress.toFixed(2)+'%';
+    } else {
+      const cur = chunks[state.page] || '';
+      pagesEl.innerHTML = `<div class="page"><article style="font-size:${state.font}px; line-height:${state.lh}">${escapeHTML(cur)}</article></div>`;
+      slider.max = Math.max(0, chunks.length-1);
+      slider.value = state.page;
+      pageInfo.textContent = `ページ ${state.page+1} / ${chunks.length}`;
+      const progress = ((state.page+1)/Math.max(1,chunks.length))*100;
+      progressBar.style.width = progress.toFixed(2)+'%';
+    }
+    save();
+  }
+
+  function escapeHTML(s){
+    return s.replace(/[&<>\'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\'':'&#39;','"':'&quot;'}[c]));
+  }
+
+  // events
+  document.getElementById('themeBtn').onclick = () =>{
+    const order = ['sepia','light','dark'];
+    const i = order.indexOf(state.theme);
+    state.theme = order[(i+1)%order.length];
+    applyTheme(); save();
+  };
+  document.getElementById('smaller').onclick = ()=> setFont(-1);
+  document.getElementById('bigger').onclick = ()=> setFont(1);
+  document.getElementById('lh').oninput = (e)=> setLH(parseFloat(e.target.value));
+  document.getElementById('spreadBtn').onclick = ()=> toggleSpread();
+  document.getElementById('tocBtn').onclick = ()=> toggleToc();
+  document.getElementById('bmBtn').onclick = ()=> toggleBookmark();
+  document.getElementById('prev').onclick = ()=> prev();
+  document.getElementById('next').onclick = ()=> next();
+  slider.oninput = (e)=> {
+    const v = parseInt(e.target.value, 10);
+    if(state.spread) state.page = v*2; else state.page = v;
+    updateUI();
+  };
+
+  window.addEventListener('resize', ()=> renderPages(false));
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight') next();
+    if(e.key === 'ArrowLeft') prev();
+    if(e.key === ' ') { e.preventDefault(); toggleSpread(); }
+  });
+
+  // init
+  applyTheme();
+  document.body.setAttribute('data-theme', state.theme);
+  document.getElementById('lh').value = state.lh;
+  renderPages(false);
+</script>
+</body>
+</html>
